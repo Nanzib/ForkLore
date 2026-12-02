@@ -90,7 +90,7 @@ export default function ChoiceCard({ node, onSelect }) {
       </p>
 
       <div className="mt-4 pt-3 border-t border-brand-border flex items-center justify-between text-xs text-brand-muted font-mono">
-        <span>Author: @{node.authorUsername}</span>
+        <span>Author: @{node.authorId?.username || 'anonymous'}</span>
         <span
           className={
             isCanon

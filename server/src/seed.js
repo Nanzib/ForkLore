@@ -1,22 +1,40 @@
-export const mockStories = {
-  'story-04': {
-    _id: 'story-04',
+import dotenv from 'dotenv';
+import mongoose from 'mongoose';
+import { connectDB } from './config/db.js';
+import User from './models/User.js';
+import Story from './models/Story.js';
+import StoryNode from './models/StoryNode.js';
+import { recalculateCanon } from './utils/canon.js';
+
+dotenv.config();
+
+async function seed() {
+  await connectDB();
+
+  await Promise.all([
+    User.deleteMany({}),
+    Story.deleteMany({}),
+    StoryNode.deleteMany({}),
+  ]);
+
+  const [carlos, rubin, nanzib] = await User.insertMany([
+    { username: 'carlos_a', email: 'carlos@forklore.dev', passwordHash: 'placeholder_hash' },
+    { username: 'rubin_k', email: 'rubin@forklore.dev', passwordHash: 'placeholder_hash' },
+    { username: 'nanzib_c', email: 'nanzib@forklore.dev', passwordHash: 'placeholder_hash' },
+  ]);
+
+  const story = await Story.create({
     title: 'The Signal at Sector 4',
     genre: 'Sci-Fi',
-    universeTag: 'Universe #04',
     summary:
       'An orbital salvage engineer intercepts a century-old distress ping from a decommissioned research station.',
-    authorUsername: 'carlos_a',
-    rootNodeId: 'node-1',
-  },
-};
+    authorId: carlos._id,
+  });
 
-export const mockNodes = {
-  'node-1': {
-    _id: 'node-1',
-    storyId: 'story-04',
+  const rootNode = await StoryNode.create({
+    storyId: story._id,
     parentId: null,
-    authorUsername: 'carlos_a',
+    authorId: carlos._id,
     title: 'The Vault Door',
     choicePrompt: '',
     content: [
@@ -27,12 +45,15 @@ export const mockNodes = {
     netScore: 42,
     isCanon: true,
     isEnding: false,
-  },
-  'node-2a': {
-    _id: 'node-2a',
-    storyId: 'story-04',
-    parentId: 'node-1',
-    authorUsername: 'rubin_k',
+  });
+
+  story.rootNodeId = rootNode._id;
+  await story.save();
+
+  const node2a = await StoryNode.create({
+    storyId: story._id,
+    parentId: rootNode._id,
+    authorId: rubin._id,
     title: 'Below the Catwalk',
     choicePrompt: 'Force open the reactor maintenance shaft.',
     content: [
@@ -41,14 +62,13 @@ export const mockNodes = {
     ].join('\n\n'),
     depth: 2,
     netScore: 38,
-    isCanon: true,
     isEnding: false,
-  },
-  'node-2b': {
-    _id: 'node-2b',
-    storyId: 'story-04',
-    parentId: 'node-1',
-    authorUsername: 'nanzib_c',
+  });
+
+  await StoryNode.create({
+    storyId: story._id,
+    parentId: rootNode._id,
+    authorId: nanzib._id,
     title: 'Hard Reboot',
     choicePrompt: 'Override the security terminal and risk a blackout.',
     content: [
@@ -57,14 +77,13 @@ export const mockNodes = {
     ].join('\n\n'),
     depth: 2,
     netScore: 12,
-    isCanon: false,
     isEnding: false,
-  },
-  'node-3a': {
-    _id: 'node-3a',
-    storyId: 'story-04',
-    parentId: 'node-2a',
-    authorUsername: 'nanzib_c',
+  });
+
+  await StoryNode.create({
+    storyId: story._id,
+    parentId: node2a._id,
+    authorId: nanzib._id,
     title: 'The Cooling Basin',
     choicePrompt: 'Descend to the cooling basin to investigate the heartbeat.',
     content: [
@@ -73,14 +92,13 @@ export const mockNodes = {
     ].join('\n\n'),
     depth: 3,
     netScore: 27,
-    isCanon: true,
     isEnding: true,
-  },
-  'node-3b': {
-    _id: 'node-3b',
-    storyId: 'story-04',
-    parentId: 'node-2a',
-    authorUsername: 'carlos_a',
+  });
+
+  await StoryNode.create({
+    storyId: story._id,
+    parentId: node2a._id,
+    authorId: carlos._id,
     title: 'Seal the Hatch',
     choicePrompt: 'Retreat up the ladder and seal the shaft behind you.',
     content: [
@@ -88,7 +106,17 @@ export const mockNodes = {
     ].join('\n\n'),
     depth: 3,
     netScore: 9,
-    isCanon: false,
     isEnding: false,
-  },
-};
+  });
+
+  await recalculateCanon(story._id, rootNode._id);
+  await recalculateCanon(story._id, node2a._id);
+
+  console.log(`Seeded story ID: ${story._id}`);
+  await mongoose.disconnect();
+}
+
+seed().catch((err) => {
+  console.error(err);
+  process.exit(1);
+});

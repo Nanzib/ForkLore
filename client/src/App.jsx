@@ -1,51 +1,7 @@
-import { useEffect, useState } from 'react';
 import { BrowserRouter, Routes, Route, Link } from 'react-router-dom';
 import Reader from './pages/Reader';
-
-function Shelf() {
-  const [stories, setStories] = useState([]);
-
-  useEffect(() => {
-    fetch('/api/stories')
-      .then((res) => res.json())
-      .then((data) => {
-        if (Array.isArray(data)) setStories(data);
-      })
-      .catch(() => {});
-  }, []);
-
-  return (
-    <div className="py-10">
-      <h2 className="text-2xl font-bold text-white">Story Shelf</h2>
-      <p className="mt-2 text-brand-muted">Browse branching community universes.</p>
-
-      <div className="mt-6 space-y-4">
-        {stories.map((story) => (
-          <Link
-            key={story._id}
-            to={`/story/${story._id}`}
-            className="block bg-brand-card border border-brand-border hover:border-brand-accent/60 rounded-lg p-5 transition"
-          >
-            <div className="text-xs font-mono uppercase tracking-wider text-brand-accent mb-1">
-              {story.genre}
-            </div>
-            <h3 className="text-lg font-bold text-white">{story.title}</h3>
-            <p className="text-sm text-brand-muted mt-1">{story.summary}</p>
-          </Link>
-        ))}
-      </div>
-    </div>
-  );
-}
-
-function Editor() {
-  return (
-    <div className="py-10">
-      <h2 className="text-2xl font-bold text-emerald-400">Chapter Editor</h2>
-      <p className="mt-2 text-brand-muted">Draft new story branches and continuations.</p>
-    </div>
-  );
-}
+import Shelf from './pages/Shelf';
+import Editor from './pages/Editor';
 
 export default function App() {
   return (

@@ -1,0 +1,1 @@
+export const GENRES = ['Sci-Fi', 'Fantasy', 'Mystery', 'Horror', 'Romance', 'Adventure'];

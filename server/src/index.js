@@ -4,6 +4,7 @@ import dotenv from 'dotenv';
 import { connectDB } from './config/db.js';
 import storyRoutes from './routes/storyRoutes.js';
 import nodeRoutes from './routes/nodeRoutes.js';
+import authRoutes from './routes/authRoutes.js';
 import './models/User.js';
 
 dotenv.config();
@@ -20,6 +21,7 @@ app.get('/api/health', (req, res) => {
 
 app.use('/api/stories', storyRoutes);
 app.use('/api/nodes', nodeRoutes);
+app.use('/api/auth', authRoutes);
 
 connectDB().then(() => {
   app.listen(PORT, () => {

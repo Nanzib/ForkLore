@@ -145,7 +145,7 @@ These endpoints define the contract between the React frontend and the Express b
   * Form controls for setting choice prompts and flagging story endings.
 
 ### Track C: Identity, Consensus & Voting
-* **Owner:** Rubin Kataroshi 
+* **Owner:** Rubin Kataroshi and Nanzib I. Chowdhury
 * **Focus:** User authentication, session security, and the community voting ledger.
 
 * **Backend:**

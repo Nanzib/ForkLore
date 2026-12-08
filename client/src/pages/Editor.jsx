@@ -1,20 +1,44 @@
 import { useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import MarkdownEditor from '../components/editor/MarkdownEditor';
+import { useAuth } from '../context/AuthContext';
 import { GENRES } from '../genres';
 
 const field = 'mt-1 w-full rounded border border-brand-border bg-brand-card p-2';
 
-// /write starts a new story; /write?parentId=... continues from a crossroads.
 export default function Editor() {
   const [params] = useSearchParams();
   const parentId = params.get('parentId');
-  // key clears the form when switching between the two modes
+  const { user, authLoading, openAuthModal } = useAuth();
+
+  if (authLoading) {
+    return <div className="py-16 text-center font-mono text-sm text-brand-muted">Loading...</div>;
+  }
+
+  if (!user) {
+    return (
+      <div className="py-16 text-center">
+        <h2 className="text-2xl font-bold text-white">Log in to write</h2>
+        <p className="text-sm text-brand-muted mt-2">
+          You need an account to publish new stories or continuations.
+        </p>
+        <button
+          type="button"
+          onClick={openAuthModal}
+          className="mt-6 px-4 py-2 text-xs font-mono font-semibold uppercase tracking-wider text-brand-void bg-brand-accent rounded hover:opacity-90 transition"
+        >
+          Log In / Sign Up
+        </button>
+      </div>
+    );
+  }
+
   return <EditorForm key={parentId ?? 'new'} parentId={parentId} />;
 }
 
 function EditorForm({ parentId }) {
   const navigate = useNavigate();
+  const { token } = useAuth();
   const [form, setForm] = useState({
     title: '',
     genre: GENRES[0],
@@ -40,7 +64,10 @@ function EditorForm({ parentId }) {
     try {
       const res = await fetch(parentId ? '/api/nodes' : '/api/stories', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`,
+        },
         body: JSON.stringify(body),
       });
       const data = await res.json().catch(() => ({}));

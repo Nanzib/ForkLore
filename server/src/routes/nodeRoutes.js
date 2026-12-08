@@ -1,10 +1,22 @@
 import express from 'express';
 import mongoose from 'mongoose';
+import jwt from 'jsonwebtoken';
 import StoryNode from '../models/StoryNode.js';
+import Vote from '../models/Vote.js';
 import { requireAuth } from '../middleware/requireAuth.js';
 import { recalculateCanon } from '../utils/canon.js';
 
 const router = express.Router();
+
+function getOptionalUserId(req) {
+  const [scheme, token] = (req.headers.authorization || '').split(' ');
+  if (scheme !== 'Bearer' || !token) return null;
+  try {
+    return jwt.verify(token, process.env.JWT_SECRET).sub;
+  } catch {
+    return null;
+  }
+}
 
 async function buildAncestorTrail(startNode) {
   const trail = [];
@@ -23,6 +35,10 @@ async function buildAncestorTrail(startNode) {
 }
 
 router.get('/:id', async (req, res) => {
+  if (!mongoose.isValidObjectId(req.params.id)) {
+    return res.status(400).json({ message: 'Invalid node ID' });
+  }
+
   try {
     const node = await StoryNode.findById(req.params.id).populate('authorId', 'username');
     if (!node) {
@@ -36,7 +52,22 @@ router.get('/:id', async (req, res) => {
       buildAncestorTrail(node),
     ]);
 
-    res.json({ node, children, trail });
+    const userId = getOptionalUserId(req);
+    let voteMap = {};
+
+    if (userId) {
+      const nodeIds = [node._id, ...children.map((c) => c._id)];
+      const votes = await Vote.find({ userId, nodeId: { $in: nodeIds } });
+      voteMap = Object.fromEntries(votes.map((v) => [v.nodeId.toString(), v.value]));
+    }
+
+    const nodeObj = { ...node.toObject(), userVote: voteMap[node._id.toString()] ?? 0 };
+    const childObjs = children.map((c) => ({
+      ...c.toObject(),
+      userVote: voteMap[c._id.toString()] ?? 0,
+    }));
+
+    res.json({ node: nodeObj, children: childObjs, trail });
   } catch (error) {
     res.status(500).json({ message: 'Failed to fetch story node', error: error.message });
   }
@@ -59,7 +90,6 @@ router.post('/', requireAuth, async (req, res) => {
     if (!parent) return res.status(404).json({ message: 'Parent section not found' });
     if (parent.isEnding) return res.status(409).json({ message: 'Cannot continue past an ending' });
 
-    // storyId and depth come from the parent, never from the client.
     const node = await StoryNode.create({
       storyId: parent.storyId,
       parentId: parent._id,
@@ -74,6 +104,57 @@ router.post('/', requireAuth, async (req, res) => {
     res.status(201).json(await StoryNode.findById(node._id));
   } catch (error) {
     res.status(500).json({ message: 'Failed to create branch', error: error.message });
+  }
+});
+
+// Casts, updates, or clears (+1, -1, 0) the authenticated user's vote on a node.
+router.post('/:id/vote', requireAuth, async (req, res) => {
+  const { id } = req.params;
+  const { value } = req.body ?? {};
+
+  if (!mongoose.isValidObjectId(id)) {
+    return res.status(400).json({ message: 'Invalid node ID' });
+  }
+  if (![-1, 0, 1].includes(value)) {
+    return res.status(400).json({ message: 'Vote value must be -1, 0, or 1' });
+  }
+
+  try {
+    const existingNode = await StoryNode.findById(id);
+    if (!existingNode) {
+      return res.status(404).json({ message: 'Story node not found' });
+    }
+
+    const existingVote = await Vote.findOne({ userId: req.user.id, nodeId: id });
+    const prevValue = existingVote ? existingVote.value : 0;
+    const delta = value - prevValue;
+
+    await Vote.findOneAndUpdate(
+      { userId: req.user.id, nodeId: id },
+      { value },
+      { upsert: true, new: true }
+    );
+
+    const updatedNode = await StoryNode.findByIdAndUpdate(
+      id,
+      { $inc: { netScore: delta } },
+      { new: true }
+    );
+
+    if (updatedNode.parentId) {
+      await recalculateCanon(updatedNode.storyId, updatedNode.parentId);
+    }
+
+    const refreshed = await StoryNode.findById(id);
+
+    res.json({
+      nodeId: refreshed._id,
+      netScore: refreshed.netScore,
+      isCanon: refreshed.isCanon,
+      userVote: value,
+    });
+  } catch (error) {
+    res.status(500).json({ message: 'Failed to record vote', error: error.message });
   }
 });
 

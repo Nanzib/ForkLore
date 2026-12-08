@@ -1,14 +1,13 @@
 import { useState } from 'react';
 
-export default function ChoiceCard({ node, onSelect }) {
-  const [score, setScore] = useState(node.netScore);
-  const [userVote, setUserVote] = useState(0);
+export default function ChoiceCard({ node, onSelect, onVote }) {
+  const userVote = node.userVote || 0;
+  const score = node.netScore ?? 0;
 
   const handleVote = (e, delta) => {
     e.stopPropagation();
     const nextVote = userVote === delta ? 0 : delta;
-    setScore(node.netScore + nextVote);
-    setUserVote(nextVote);
+    onVote(node._id, nextVote);
   };
 
   const formattedScore = `${score >= 0 ? '+' : ''}${score}`;

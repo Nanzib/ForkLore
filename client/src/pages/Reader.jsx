@@ -1,13 +1,16 @@
 import { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import ReactMarkdown from 'react-markdown';
 import Breadcrumbs from '../components/reader/Breadcrumbs';
 import Crossroads from '../components/reader/Crossroads';
 import EndingBanner from '../components/reader/EndingBanner';
+import { useAuth } from '../context/AuthContext';
 
 export default function Reader() {
   const { id } = useParams();
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
+  const { token, user, openAuthModal } = useAuth();
 
   const [story, setStory] = useState(null);
   const [nodeData, setNodeData] = useState(null);
@@ -31,7 +34,9 @@ export default function Reader() {
         const targetNodeId = requestedNodeId || storyJson.rootNodeId;
         if (!targetNodeId) throw new Error('Story has no opening chapter');
 
-        const nodeRes = await fetch(`/api/nodes/${targetNodeId}`);
+        const nodeRes = await fetch(`/api/nodes/${targetNodeId}`, {
+          headers: token ? { Authorization: `Bearer ${token}` } : {},
+        });
         if (!nodeRes.ok) throw new Error('Story branch not found');
         const nodeJson = await nodeRes.json();
 
@@ -56,7 +61,7 @@ export default function Reader() {
     return () => {
       cancelled = true;
     };
-  }, [id, requestedNodeId]);
+  }, [id, requestedNodeId, token]);
 
   if (loading) {
     return (
@@ -84,12 +89,57 @@ export default function Reader() {
   }
 
   const { node: currentNode, children: childChoices, trail } = nodeData;
-  const paragraphs = currentNode.content.split('\n\n');
   const formattedScore = `${currentNode.netScore >= 0 ? '+' : ''}${currentNode.netScore}`;
   const authorName = currentNode.authorId?.username || 'anonymous';
 
   const handleSelectBranch = (nextNodeId) => {
     navigate(`/story/${story._id}?node=${nextNodeId}`);
+  };
+
+  const handleVote = async (nodeId, nextVote) => {
+    if (!user) {
+      openAuthModal();
+      return;
+    }
+
+    const previousData = nodeData;
+    setNodeData((prev) => {
+      if (!prev) return prev;
+      return {
+        ...prev,
+        children: prev.children.map((child) => {
+          if (child._id !== nodeId) return child;
+          const delta = nextVote - (child.userVote || 0);
+          return {
+            ...child,
+            userVote: nextVote,
+            netScore: child.netScore + delta,
+          };
+        }),
+      };
+    });
+
+    try {
+      const res = await fetch(`/api/nodes/${nodeId}/vote`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({ value: nextVote }),
+      });
+      if (!res.ok) throw new Error('Vote failed');
+
+      const refreshedRes = await fetch(`/api/nodes/${currentNode._id}`, {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      if (refreshedRes.ok) {
+        const refreshedJson = await refreshedRes.json();
+        setNodeData(refreshedJson);
+      }
+    } catch {
+      setNodeData(previousData);
+    }
   };
 
   return (
@@ -122,10 +172,8 @@ export default function Reader() {
       </header>
 
       <article className="bg-brand-card border border-brand-border rounded-lg p-6 sm:p-8 mb-12 shadow-xl">
-        <div className="space-y-4 text-slate-200 text-base sm:text-lg leading-relaxed font-normal">
-          {paragraphs.map((paragraph, index) => (
-            <p key={index}>{paragraph}</p>
-          ))}
+        <div className="space-y-4 text-slate-200 text-base sm:text-lg leading-relaxed font-normal break-words [&_h1]:text-2xl [&_h1]:font-bold [&_h1]:text-white [&_h2]:text-xl [&_h2]:font-bold [&_h2]:text-white [&_h3]:font-bold [&_h3]:text-white [&_ul]:list-disc [&_ul]:pl-5 [&_ol]:list-decimal [&_ol]:pl-5 [&_blockquote]:border-l-2 [&_blockquote]:border-brand-accent [&_blockquote]:pl-4 [&_blockquote]:italic [&_a]:text-brand-accent [&_a]:underline">
+          <ReactMarkdown>{currentNode.content}</ReactMarkdown>
         </div>
       </article>
 
@@ -136,6 +184,7 @@ export default function Reader() {
           currentNodeId={currentNode._id}
           choices={childChoices}
           onSelectBranch={handleSelectBranch}
+          onVote={handleVote}
         />
       )}
     </div>

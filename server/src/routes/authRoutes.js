@@ -4,6 +4,7 @@ import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
 import User from '../models/User.js';
 import { requireAuth } from '../middleware/requireAuth.js';
+import StoryNode from '../models/StoryNode.js';
 
 const router = express.Router();
 
@@ -81,3 +82,26 @@ router.get('/me', requireAuth, async (req, res) => {
 });
 
 export default router;
+
+// GET /api/auth/profile
+router.get('/profile', requireAuth, async (req, res) => {
+  try {
+    const [user, nodes] = await Promise.all([
+      User.findById(req.user.id),
+      StoryNode.find({ authorId: req.user.id })
+        .populate('storyId', 'title genre')
+        .sort({ createdAt: -1 }),
+    ]);
+    if (!user) return res.status(404).json({ message: 'User not found' });
+
+    const totalScore = nodes.reduce((sum, n) => sum + (n.netScore || 0), 0);
+    res.json({
+      user: publicUser(user),
+      totalScore,
+      contributions: nodes,
+    });
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ message: 'Server error' });
+  }
+});

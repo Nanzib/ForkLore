@@ -1,7 +1,7 @@
 import { Link } from 'react-router-dom';
 import ChoiceCard from './ChoiceCard';
 
-export default function Crossroads({ currentNodeId, choices, onSelectBranch }) {
+export default function Crossroads({ currentNodeId, choices, onSelectBranch, onVote }) {
   const sortedChoices = [...choices].sort((a, b) => b.netScore - a.netScore);
 
   return (
@@ -27,7 +27,7 @@ export default function Crossroads({ currentNodeId, choices, onSelectBranch }) {
       ) : (
         <div className="space-y-4">
           {sortedChoices.map((branch) => (
-            <ChoiceCard key={branch._id} node={branch} onSelect={onSelectBranch} />
+            <ChoiceCard key={branch._id} node={branch} onSelect={onSelectBranch} onVote={onVote} />
           ))}
         </div>
       )}

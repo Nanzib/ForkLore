@@ -27,6 +27,27 @@ When someone visits ForkLore, the core experience breaks down into three primary
 * The branch holding the highest net score automatically earns the **Official Canon Path** badge.
 * Voting is dynamic: if a new branch gains strong community support and overtakes an older one, it is promoted to the official canon path, while the previous path remains preserved and readable as an alternate timeline.
 
+## Running with Docker
+
+### Build & Run Locally with Docker Compose
+1. Create `server/.env` from `server/.env.example` and fill in your `MONGO_URI` and `JWT_SECRET`.
+2. Build and start both containers from the repository root:
+   ```bash
+   docker compose up --build
+   ```
+3. Open [http://localhost:5173](http://localhost:5173).
+
+### Pre-built Images (Docker Hub)
+Pre-built production images are available on Docker Hub:
+* **Client:** `nanzib/forklore-client:latest`
+* **Server:** `nanzib/forklore-server:latest`
+
+Pull them directly with:
+```bash
+docker pull nanzib/forklore-client:latest
+docker pull nanzib/forklore-server:latest
+```
+
 ## Tech Stack & Architecture
 
 ### 1. Technology Choices

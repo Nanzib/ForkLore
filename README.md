@@ -1,4 +1,7 @@
-# ForkLore - Master Blueprint
+# ForkLore 
+
+*Deployed Website Link:* 
+[fork-lore-six.vercel.app](https://fork-lore-six.vercel.app/)
 
 ## Project Overview
 ForkLore is a collaborative "choose your own adventure" website where readers and writers build branching, multi-path narratives together. Instead of reading a static, finished book, every story on the site is an open tree of short chapter beats that anyone can expand.
